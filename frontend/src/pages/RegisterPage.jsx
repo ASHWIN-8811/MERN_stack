@@ -31,26 +31,68 @@ function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const handleSubmit = (event) => {
+
+const handleSubmit = async (event) => {
     event.preventDefault();
+
     setErrorMessage("");
     setSuccessMessage("");
 
     if (password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters long.");
-      return;
+        setErrorMessage("Password must be at least 6 characters.");
+        return;
     }
 
     if (password !== confirmPassword) {
-      setErrorMessage("Passwords do not match. Please verify both fields.");
-      return;
+        setErrorMessage("Passwords do not match.");
+        return;
     }
 
-    console.log("Targeton Registration Submitted:", { fullName, email });
-    setSuccessMessage(
-      `Account created for ${fullName}! You can now sign in to Targeton.`
+    try {
+        const response = await fetch(
+            "http://localhost:5000/api/auth/register",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    fullName,
+                    email,
+                    password
+                })
+            }
+        );
+
+        const responseText = await response.text();
+
+console.log("Backend response:", responseText);
+
+let data;
+
+try {
+    data = JSON.parse(responseText);
+} catch {
+    throw new Error(
+        "Backend returned HTML instead of JSON. Check the API route."
     );
-  };
+}
+
+        if (!response.ok) {
+            throw new Error(data.message || "Registration failed");
+        }
+
+        setSuccessMessage(data.message);
+
+        setFullName("");
+        setEmail("");
+        setPassword("");
+        setConfirmPassword("");
+
+    } catch (error) {
+        setErrorMessage(error.message);
+    }
+};
 
   return (
     <AuthShell>
