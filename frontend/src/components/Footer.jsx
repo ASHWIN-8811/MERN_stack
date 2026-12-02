@@ -1,35 +1,28 @@
 import { Link } from "react-router-dom";
-import BrandLogo from "@/components/BrandLogo";
 
 function Footer() {
   return (
-    <footer className="border-t bg-card">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-8 sm:flex-row sm:px-6 lg:px-8">
-        <div className="flex flex-col items-center gap-1.5 sm:items-start">
-          <BrandLogo size="sm" />
-          <p className="text-xs text-muted-foreground">
-            Workforce clarity, task velocity, and team alignment in one place.
-          </p>
-        </div>
+    <footer className="border-t border-gray-200 bg-white py-6">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-gray-500 sm:flex-row">
+        <p>© {new Date().getFullYear()} PulseWorks-AI. All Rights Reserved.</p>
 
-        <nav
-          aria-label="Footer navigation"
-          className="flex flex-wrap items-center justify-center gap-5 text-sm text-muted-foreground"
-        >
-          <Link to="/" className="transition-colors hover:text-foreground">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/" className="hover:text-blue-600">
             Home
           </Link>
-          <Link to="/login" className="transition-colors hover:text-foreground">
+          <Link to="/dashboard" className="hover:text-blue-600">
+            Dashboard
+          </Link>
+          <Link to="/tasks" className="hover:text-blue-600">
+            Tasks
+          </Link>
+          <Link to="/login" className="hover:text-blue-600">
             Login
           </Link>
-          <Link to="/register" className="transition-colors hover:text-foreground">
+          <Link to="/register" className="hover:text-blue-600">
             Register
           </Link>
-        </nav>
-
-        <p className="text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Targeton. All rights reserved.
-        </p>
+        </div>
       </div>
     </footer>
   );

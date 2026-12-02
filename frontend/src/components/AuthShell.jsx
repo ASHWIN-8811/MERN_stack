@@ -1,16 +1,15 @@
+import SystemBanner from "@/components/SystemBanner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { cn } from "@/lib/utils";
 
-function AuthShell({ children }) {
+function AuthShell({ children, containerClassName = "max-w-md" }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-gray-100">
+      <SystemBanner />
       <Navbar />
-      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-12 sm:px-6 lg:px-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,oklch(0.92_0.06_258/0.45),transparent_60%)]"
-        />
-        <div className="w-full max-w-md">{children}</div>
+      <main className="flex flex-1 items-center justify-center px-4 py-10">
+        <div className={cn("w-full", containerClassName)}>{children}</div>
       </main>
       <Footer />
     </div>

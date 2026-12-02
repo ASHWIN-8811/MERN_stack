@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
-import { CheckCircle2, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import AuthShell from "@/components/AuthShell";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,119 +12,129 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getApiErrorMessage } from "@/services/api";
+import { loginUser } from "@/services/userService";
 
 function LoginPage() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    console.log("Targeton Login Submitted:", { email });
-    setStatusMessage(`Signed in as ${email}. Welcome back to Targeton!`);
+    setErrorMessage("");
+    setStatusMessage("");
+    setLoading(true);
+
+    try {
+      const data = await loginUser({ email, password });
+      setStatusMessage(
+        `${data.message} Welcome, ${data.user?.fullName || email}!`
+      );
+      setTimeout(() => {
+        navigate("/dashboard");
+      }, 800);
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, "Login failed"));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgotPassword = (event) => {
     event.preventDefault();
+    setErrorMessage("");
     setStatusMessage(
       email
-        ? `Password reset instructions prepared for ${email}.`
-        : "Enter your email address above and click Forgot Password to reset."
+        ? `Password reset link info sent for ${email}.`
+        : "Please enter your email address first, then click Forgot Password."
     );
   };
 
   return (
     <AuthShell>
-      <Card className="border-border/80 shadow-lg shadow-primary/5">
-        <CardHeader className="space-y-1.5 text-center">
-          <CardTitle className="text-2xl font-bold tracking-tight">
-            Sign in to Targeton
+      <Card className="bg-white">
+        <CardHeader className="text-center">
+          <CardTitle className="text-2xl font-bold text-gray-900">
+            Login to PulseWorks-AI
           </CardTitle>
           <CardDescription>
-            Enter your credentials to access your team workspace
+            Enter your email and password to sign in
           </CardDescription>
         </CardHeader>
 
         <CardContent>
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {errorMessage}
+            </div>
+          )}
+
           {statusMessage && (
             <div
               role="status"
-              className="mb-5 flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-sm text-primary"
+              className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700"
             >
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-              <span>{statusMessage}</span>
+              {statusMessage}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="login-email">Email</Label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="login-email"
-                  type="email"
-                  placeholder="you@targeton.io"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="pl-9"
-                />
-              </div>
+              <Input
+                id="login-email"
+                type="email"
+                placeholder="Enter your email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
                 <Label htmlFor="login-password">Password</Label>
                 <a
                   href="#forgot-password"
                   onClick={handleForgotPassword}
-                  className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+                  className="text-xs text-blue-600 hover:underline"
                 >
                   Forgot Password?
                 </a>
               </div>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="pr-10 pl-9"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-muted-foreground hover:text-foreground"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-4" />
-                  ) : (
-                    <Eye className="size-4" />
-                  )}
-                </button>
-              </div>
+              <Input
+                id="login-password"
+                type="password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
             </div>
 
-            <Button type="submit" size="lg" className="mt-2 h-10 w-full font-semibold">
-              Login
+            <Button
+              type="submit"
+              size="lg"
+              disabled={loading}
+              className="h-10 w-full bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {loading ? "Logging in..." : "Login"}
             </Button>
           </form>
         </CardContent>
 
-        <CardFooter className="justify-center border-t pt-5 text-sm text-muted-foreground">
+        <CardFooter className="justify-center border-t border-gray-200 pt-4 text-sm text-gray-600">
           <span>
-            Don&apos;t have a Targeton account?{" "}
-            <Link
-              to="/register"
-              className="font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              Register
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="font-semibold text-blue-600 hover:underline">
+              Register here
             </Link>
           </span>
         </CardFooter>

@@ -7,134 +7,110 @@ import BrandLogo from "@/components/BrandLogo";
 
 const navItems = [
   { label: "Home", to: "/" },
-  { label: "Features", to: "/#features", isHash: true },
-  { label: "Workflow", to: "/#workflow", isHash: true },
+  { label: "Dashboard", to: "/dashboard" },
+  { label: "Tasks", to: "/tasks" },
+  { label: "Create Task", to: "/tasks/new" },
+  { label: "Employees", to: "/employees" },
+  { label: "Users", to: "/users" },
 ];
 
 function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const closeMobile = () => setMobileOpen(false);
-
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white shadow-xs">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
         <BrandLogo />
 
-        {/* Desktop navigation */}
-        <nav
-          aria-label="Main navigation"
-          className="hidden items-center gap-1 md:flex"
-        >
-          {navItems.map((item) =>
-            item.isHash ? (
-              <a
-                key={item.label}
-                href={item.to}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {item.label}
-              </a>
-            ) : (
-              <NavLink
-                key={item.label}
-                to={item.to}
-                end={item.to === "/"}
-                className={({ isActive }) =>
-                  cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-accent text-accent-foreground"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )
-                }
-              >
-                {item.label}
-              </NavLink>
-            )
-          )}
+        {/* Desktop Links */}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === "/"}
+              className={({ isActive }) =>
+                cn(
+                  "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                  isActive
+                    ? "bg-blue-50 text-blue-600"
+                    : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                )
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
 
-        {/* Desktop auth actions */}
-        <div className="hidden items-center gap-2.5 md:flex">
+        {/* Desktop Login / Register */}
+        <div className="hidden items-center gap-2 md:flex">
           <Link
             to="/login"
-            className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "px-4")}
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "px-4")}
           >
             Login
           </Link>
           <Link
             to="/register"
-            className={cn(buttonVariants({ variant: "default", size: "lg" }), "px-4")}
+            className={cn(
+              buttonVariants({ variant: "default", size: "lg" }),
+              "bg-blue-600 px-4 text-white hover:bg-blue-700"
+            )}
           >
             Register
           </Link>
         </div>
 
-        {/* Mobile menu trigger */}
+        {/* Mobile Menu Button */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted md:hidden"
+          aria-label="Toggle Menu"
+          className="inline-flex size-9 items-center justify-center rounded-md border border-gray-300 text-gray-700 md:hidden"
         >
           {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </div>
 
-      {/* Mobile drawer */}
+      {/* Mobile Menu */}
       {mobileOpen && (
-        <div className="border-t bg-background px-4 py-4 md:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {navItems.map((item) =>
-              item.isHash ? (
-                <a
-                  key={item.label}
-                  href={item.to}
-                  onClick={closeMobile}
-                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  {item.label}
-                </a>
-              ) : (
-                <NavLink
-                  key={item.label}
-                  to={item.to}
-                  end={item.to === "/"}
-                  onClick={closeMobile}
-                  className={({ isActive }) =>
-                    cn(
-                      "inline-flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                      isActive
-                        ? "bg-accent text-accent-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    )
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              )
-            )}
+        <div className="border-t border-gray-200 bg-white px-4 py-3 md:hidden">
+          <nav className="flex flex-col gap-1">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/"}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    "rounded-md px-3 py-2 text-sm font-medium",
+                    isActive
+                      ? "bg-blue-50 text-blue-600"
+                      : "text-gray-600 hover:bg-gray-100"
+                  )
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
           </nav>
 
-          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t pt-4">
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-gray-200 pt-3">
             <Link
               to="/login"
-              onClick={closeMobile}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "lg" }),
-                "w-full"
-              )}
+              onClick={() => setMobileOpen(false)}
+              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}
             >
               Login
             </Link>
             <Link
               to="/register"
-              onClick={closeMobile}
+              onClick={() => setMobileOpen(false)}
               className={cn(
                 buttonVariants({ variant: "default", size: "lg" }),
-                "w-full"
+                "w-full bg-blue-600 text-white hover:bg-blue-700"
               )}
             >
               Register

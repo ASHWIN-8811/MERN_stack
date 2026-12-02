@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const connectDB = async () => {
@@ -7,9 +6,8 @@ const connectDB = async () => {
 
         console.log("MongoDB Connected Successfully!");
         console.log("Database Name:", mongoose.connection.name);
-
     } catch (error) {
-        console.log("MongoDB Connection Error:", error.message);
+        console.error("MongoDB Connection Error:", error.message);
         process.exit(1);
     }
 };
