@@ -1,4 +1,6 @@
 const express = require("express");
+const authMiddleware = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
 const {
     getAllEmployees,
     getEmployeeById,
@@ -9,10 +11,12 @@ const {
 
 const router = express.Router();
 
+router.use(authMiddleware);
+
 router.get("/", getAllEmployees);
 router.get("/:id", getEmployeeById);
-router.post("/", createEmployee);
-router.put("/:id", updateEmployee);
-router.delete("/:id", deleteEmployee);
+router.post("/", authorizeRoles("Admin", "Manager"), createEmployee);
+router.put("/:id", authorizeRoles("Admin", "Manager"), updateEmployee);
+router.delete("/:id", authorizeRoles("Admin", "Manager"), deleteEmployee);
 
 module.exports = router;

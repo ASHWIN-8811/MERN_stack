@@ -1,3 +1,5 @@
+const multer = require("multer");
+
 const notFoundHandler = (req, res) => {
     res.status(404).json({
         message: `Route not found: ${req.method} ${req.originalUrl}`
@@ -6,6 +8,17 @@ const notFoundHandler = (req, res) => {
 
 const errorHandler = (err, req, res, next) => {
     void next;
+
+    if (err instanceof multer.MulterError) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(400).json({
+                message: "File size exceeds the 2 MB limit."
+            });
+        }
+        return res.status(400).json({
+            message: err.message || "File upload error"
+        });
+    }
 
     if (err.message === "Not allowed by CORS") {
         return res.status(403).json({

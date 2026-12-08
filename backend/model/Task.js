@@ -20,6 +20,21 @@ const taskSchema = new mongoose.Schema(
             required: [true, "Assigned employee is required"],
             trim: true
         },
+        assignedTo: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+        project: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Project",
+            default: null
+        },
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
         priority: {
             type: String,
             enum: {
@@ -36,11 +51,26 @@ const taskSchema = new mongoose.Schema(
         status: {
             type: String,
             enum: {
-                values: ["Pending", "In Progress", "Completed"],
-                message: "Status must be Pending, In Progress, or Completed"
+                values: ["Pending", "In Progress", "In Review", "Completed"],
+                message: "Status must be Pending, In Progress, In Review, or Completed"
             },
             default: "Pending",
             required: [true, "Task status is required"]
+        },
+        aiSummary: {
+            type: String,
+            trim: true,
+            default: ""
+        },
+        image: {
+            url: {
+                type: String,
+                default: ""
+            },
+            publicId: {
+                type: String,
+                default: ""
+            }
         }
     },
     {

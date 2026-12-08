@@ -1,177 +1,53 @@
 {
   "info": {
     "_postman_id": "a7f3c8d2-4e11-4b22-9a33-112233445566",
-    "name": "PulseWorks-AI CRUD API",
-    "description": "Complete CRUD requests for PulseWorks-AI Users, Auth, Tasks, and Employees (Express + MongoDB pulseworksDB).",
+    "name": "PulseWorks-AI Full Stack API (Tasks 1-15)",
+    "description": "Complete requests for PulseWorks-AI Auth (HttpOnly Cookies + JWT), RBAC, AI Task Auto-Summarizer (Rate Limited), Users, Teams, Projects, Tasks (Cloudinary), Dashboard, and Employees.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:5000",
-      "type": "string"
-    },
-    {
-      "key": "userId",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "taskId",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "employeeId",
-      "value": "1",
-      "type": "string"
-    }
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "authToken", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" },
+    { "key": "teamId", "value": "", "type": "string" },
+    { "key": "projectId", "value": "", "type": "string" },
+    { "key": "taskId", "value": "", "type": "string" },
+    { "key": "employeeId", "value": "1", "type": "string" }
   ],
   "item": [
     {
-      "name": "1. Health Check",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/",
-          "host": ["{{baseUrl}}"],
-          "path": [""]
-        }
-      }
-    },
-    {
-      "name": "2. Users & Auth CRUD",
+      "name": "1. Health & Dashboard",
       "item": [
         {
-          "name": "Register User (Create)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "const data = pm.response.json();",
-                  "if (data.user && data.user.id) {",
-                  "  pm.collectionVariables.set('userId', data.user.id);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Rohan Sharma\",\n  \"email\": \"rohan.sharma@pulseworks.ai\",\n  \"password\": \"secret123\",\n  \"role\": \"Employee\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "register"]
-            }
-          }
-        },
-        {
-          "name": "Login User",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"rohan.sharma@pulseworks.ai\",\n  \"password\": \"secret123\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "login"]
-            }
-          }
-        },
-        {
-          "name": "Get All Users (Read)",
+          "name": "Health Check",
           "request": {
             "method": "GET",
             "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/users",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "users"]
-            }
+            "url": { "raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""] }
           }
         },
         {
-          "name": "Get User By ID (Read One)",
+          "name": "Get Role-Based Dashboard Stats",
           "request": {
             "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/users/{{userId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "users", "{{userId}}"]
-            }
-          }
-        },
-        {
-          "name": "Update User (Update)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fullName\": \"Rohan Sharma Updated\",\n  \"email\": \"rohan.sharma@pulseworks.ai\",\n  \"role\": \"Manager\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/users/{{userId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "users", "{{userId}}"]
-            }
-          }
-        },
-        {
-          "name": "Delete User (Delete)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/users/{{userId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "users", "{{userId}}"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/dashboard", "host": ["{{baseUrl}}"], "path": ["api", "dashboard"] }
           }
         }
       ]
     },
     {
-      "name": "3. Tasks CRUD",
+      "name": "2. Auth, HttpOnly Cookies & Profile Image",
       "item": [
         {
-          "name": "Create Task (Create)",
+          "name": "Register User",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "const data = pm.response.json();",
-                  "if (data.task && data.task.id) {",
-                  "  pm.collectionVariables.set('taskId', data.task.id);",
-                  "}"
+                  "if (data.user && data.user.id) { pm.collectionVariables.set('userId', data.user.id); }"
                 ],
                 "type": "text/javascript"
               }
@@ -179,108 +55,149 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Prepare Science Fair Demo\",\n  \"description\": \"Test all PulseWorks-AI CRUD endpoints in Postman\",\n  \"assignedEmployee\": \"Aarav Mehta\",\n  \"priority\": \"High\",\n  \"dueDate\": \"2026-12-15\",\n  \"status\": \"In Progress\"\n}"
+              "raw": "{\n  \"fullName\": \"Admin User\",\n  \"email\": \"admin@pulseworks.ai\",\n  \"password\": \"secret123\",\n  \"role\": \"Admin\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/tasks",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tasks"]
-            }
+            "url": { "raw": "{{baseUrl}}/api/auth/register", "host": ["{{baseUrl}}"], "path": ["api", "auth", "register"] }
           }
         },
         {
-          "name": "Get All Tasks (Read)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/tasks",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tasks"]
-            }
-          }
-        },
-        {
-          "name": "Get Task By ID (Read One)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tasks", "{{taskId}}"]
-            }
-          }
-        },
-        {
-          "name": "Update Task (Update)",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+          "name": "Login User (Sets HttpOnly Cookie + Returns JWT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.token) { pm.collectionVariables.set('authToken', data.token); }",
+                  "if (data.user && data.user.id) { pm.collectionVariables.set('userId', data.user.id); }"
+                ],
+                "type": "text/javascript"
               }
-            ],
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Prepare Science Fair Demo (Done)\",\n  \"description\": \"Verified all CRUD operations in Postman and MongoDB\",\n  \"assignedEmployee\": \"Sophia Chen\",\n  \"priority\": \"Medium\",\n  \"dueDate\": \"2026-12-20\",\n  \"status\": \"Completed\"\n}"
+              "raw": "{\n  \"email\": \"admin@pulseworks.ai\",\n  \"password\": \"secret123\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tasks", "{{taskId}}"]
-            }
+            "url": { "raw": "{{baseUrl}}/api/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "auth", "login"] }
           }
         },
         {
-          "name": "Delete Task (Delete)",
+          "name": "Get Authenticated User (GET /api/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/auth/me", "host": ["{{baseUrl}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "Logout (Clears HttpOnly Cookie)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{baseUrl}}/api/auth/logout", "host": ["{{baseUrl}}"], "path": ["api", "auth", "logout"] }
+          }
+        },
+        {
+          "name": "Upload Profile Image (Multer + Cloudinary)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "image", "type": "file", "src": "" }]
+            },
+            "url": { "raw": "{{baseUrl}}/api/auth/profile-image", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profile-image"] }
+          }
+        },
+        {
+          "name": "Delete Profile Image",
           "request": {
             "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/tasks/{{taskId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "tasks", "{{taskId}}"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/auth/profile-image", "host": ["{{baseUrl}}"], "path": ["api", "auth", "profile-image"] }
           }
         }
       ]
     },
     {
-      "name": "4. Employees CRUD (In-Memory)",
+      "name": "3. AI Task Auto-Summarizer & Chat (Task 14)",
       "item": [
         {
-          "name": "Get All Employees (Read)",
+          "name": "Summarize Task Description (Rate Limited)",
           "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/employees",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "employees"]
-            }
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Prepare Q4 Security Audit\",\n  \"description\": \"Review all Express API middleware including Helmet security headers, CORS restrictions, cookie-parser HttpOnly JWT authentication, RBAC role guards, and express-rate-limit thresholds before deployment.\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/ai/summarize", "host": ["{{baseUrl}}"], "path": ["api", "ai", "summarize"] }
           }
         },
         {
-          "name": "Create Employee (Create)",
+          "name": "AI Chat (Rate Limited)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Help me break down a website launch into 4 tasks\",\n  \"history\": []\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/ai/chat", "host": ["{{baseUrl}}"], "path": ["api", "ai", "chat"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Users Management (Admin RBAC)",
+      "item": [
+        {
+          "name": "Get All Users (Search/Filter/Paginate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/users?page=1&limit=10", "host": ["{{baseUrl}}"], "path": ["api", "users"], "query": [{ "key": "page", "value": "1" }, { "key": "limit", "value": "10" }] }
+          }
+        },
+        {
+          "name": "Toggle User Active Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": true\n}" },
+            "url": { "raw": "{{baseUrl}}/api/users/{{userId}}/status", "host": ["{{baseUrl}}"], "path": ["api", "users", "{{userId}}", "status"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Teams Management (Task 15)",
+      "item": [
+        {
+          "name": "Create Team (Admin)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "exec": [
                   "const data = pm.response.json();",
-                  "if (data.employee && data.employee.id) {",
-                  "  pm.collectionVariables.set('employeeId', String(data.employee.id));",
-                  "}"
+                  "if (data.team && data.team.id) { pm.collectionVariables.set('teamId', data.team.id); }"
                 ],
                 "type": "text/javascript"
               }
@@ -289,53 +206,110 @@
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Karan Verma\",\n  \"email\": \"karan.verma@pulseworks.ai\",\n  \"department\": \"Engineering\",\n  \"role\": \"Junior Developer\"\n}"
+              "raw": "{\n  \"name\": \"Platform Engineering\",\n  \"description\": \"Core backend and React UI team\",\n  \"leader\": \"{{userId}}\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/employees",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "employees"]
-            }
+            "url": { "raw": "{{baseUrl}}/api/teams", "host": ["{{baseUrl}}"], "path": ["api", "teams"] }
           }
         },
         {
-          "name": "Update Employee (Update)",
+          "name": "Get Teams",
           "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/teams", "host": ["{{baseUrl}}"], "path": ["api", "teams"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Projects Management (Task 15)",
+      "item": [
+        {
+          "name": "Create Project (Admin/Manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.project && data.project.id) { pm.collectionVariables.set('projectId', data.project.id); }"
+                ],
+                "type": "text/javascript"
               }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Karan Verma\",\n  \"email\": \"karan.verma@pulseworks.ai\",\n  \"department\": \"Engineering\",\n  \"role\": \"Full Stack Developer\"\n}"
+              "raw": "{\n  \"name\": \"PulseWorks Release v1\",\n  \"description\": \"Complete MERN integration\",\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2026-12-31\",\n  \"manager\": \"{{userId}}\",\n  \"team\": \"{{teamId}}\",\n  \"status\": \"Active\"\n}"
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/employees/{{employeeId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "employees", "{{employeeId}}"]
-            }
+            "url": { "raw": "{{baseUrl}}/api/projects", "host": ["{{baseUrl}}"], "path": ["api", "projects"] }
           }
         },
         {
-          "name": "Delete Employee (Delete)",
+          "name": "Get Projects",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/projects", "host": ["{{baseUrl}}"], "path": ["api", "projects"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Tasks Management (RBAC + Cloudinary)",
+      "item": [
+        {
+          "name": "Create Task (Admin/Manager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const data = pm.response.json();",
+                  "if (data.task && data.task.id) { pm.collectionVariables.set('taskId', data.task.id); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{authToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Verify RBAC Permissions\",\n  \"description\": \"Test Admin, Manager, and Employee routes\",\n  \"assignedTo\": \"{{userId}}\",\n  \"project\": \"{{projectId}}\",\n  \"priority\": \"High\",\n  \"dueDate\": \"2026-12-20\",\n  \"status\": \"In Progress\"\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+          }
+        },
+        {
+          "name": "Get Tasks (Role-Filtered)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+          }
+        },
+        {
+          "name": "Delete Task (Admin Only)",
           "request": {
             "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/employees/{{employeeId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "employees", "{{employeeId}}"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "{{taskId}}"] }
           }
         }
       ]

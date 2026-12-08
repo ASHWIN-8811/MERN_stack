@@ -1,21 +1,33 @@
 const express = require("express");
-const validateObjectId = require("../middleware/validateObjectId");
+const authMiddleware = require("../middleware/authMiddleware");
+const { authRateLimiter } = require("../middleware/rateLimitMiddleware");
+const upload = require("../middleware/uploadMiddleware");
 const {
     registerUser,
     loginUser,
-    getAllUsers,
-    getUserById,
-    updateUser,
-    deleteUser
+    logoutUser,
+    getMe
 } = require("../controllers/authController");
+const {
+    uploadProfileImage,
+    deleteProfileImage
+} = require("../controllers/profileImageController");
 
 const router = express.Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
-router.get("/users", getAllUsers);
-router.get("/users/:id", validateObjectId, getUserById);
-router.put("/users/:id", validateObjectId, updateUser);
-router.delete("/users/:id", validateObjectId, deleteUser);
+// Authentication routes (Tasks 12 & 13)
+router.post("/register", authRateLimiter, registerUser);
+router.post("/login", authRateLimiter, loginUser);
+router.post("/logout", authMiddleware.allowRevoked, logoutUser);
+router.get("/me", authMiddleware, getMe);
+
+// Authenticated profile image upload & delete (Task 11)
+router.post(
+    "/profile-image",
+    authMiddleware,
+    upload.single("image"),
+    uploadProfileImage
+);
+router.delete("/profile-image", authMiddleware, deleteProfileImage);
 
 module.exports = router;

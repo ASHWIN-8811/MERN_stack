@@ -12,11 +12,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useAuth } from "@/context/useAuth";
 import { getApiErrorMessage } from "@/services/api";
 import { loginUser } from "@/services/userService";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { setUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,12 +33,18 @@ function LoginPage() {
 
     try {
       const data = await loginUser({ email, password });
+      const loggedUser = data.user;
+      setUser(loggedUser);
+      const targetPath =
+        loggedUser?.role === "Admin" || loggedUser?.role === "Manager"
+          ? "/admin/dashboard"
+          : "/employee/dashboard";
       setStatusMessage(
-        `${data.message} Welcome, ${data.user?.fullName || email}!`
+        `${data.message} Opening ${loggedUser?.role || "Employee"} workspace...`
       );
       setTimeout(() => {
-        navigate("/dashboard");
-      }, 800);
+        navigate(targetPath);
+      }, 600);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "Login failed"));
     } finally {
@@ -62,7 +70,7 @@ function LoginPage() {
             Login to PulseWorks-AI
           </CardTitle>
           <CardDescription>
-            Enter your email and password to sign in
+            Sign in securely with HttpOnly cookie JWT authentication
           </CardDescription>
         </CardHeader>
 

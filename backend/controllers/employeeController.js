@@ -1,142 +1,176 @@
-// In-memory employees array for Task 8 (Express API with Helmet & CORS)
-let employees = [
-    {
-        id: 1,
-        name: "Aarav Mehta",
-        email: "aarav.mehta@pulseworks.ai",
-        department: "Engineering",
-        role: "Frontend Developer"
-    },
-    {
-        id: 2,
-        name: "Sophia Chen",
-        email: "sophia.chen@pulseworks.ai",
-        department: "Product",
-        role: "UI/UX Designer"
-    },
-    {
-        id: 3,
-        name: "Liam Brooks",
-        email: "liam.brooks@pulseworks.ai",
-        department: "Engineering",
-        role: "Backend Developer"
-    },
-    {
-        id: 4,
-        name: "Maya Patel",
-        email: "maya.patel@pulseworks.ai",
-        department: "Quality Assurance",
-        role: "QA Engineer"
+const bcrypt = require("bcryptjs");
+const mongoose = require("mongoose");
+const User = require("../model/User");
+
+const ALLOWED_ROLES = ["Admin", "Manager", "Employee"];
+
+const formatEmployeeFromUser = (user) => ({
+    id: String(user._id),
+    name: user.fullName,
+    email: user.email,
+    department:
+        user.role === "Admin"
+            ? "Administration"
+            : user.role === "Manager"
+              ? "Management"
+              : "Operations",
+    role: user.role,
+    isActive: user.isActive !== false
+});
+
+// GET /api/employees (Real users from MongoDB pulseworksDB.users)
+const getAllEmployees = async (req, res, next) => {
+    try {
+        const users = await User.find({ isActive: { $ne: false } })
+            .select("-password")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            employees: users.map(formatEmployeeFromUser)
+        });
+    } catch (error) {
+        next(error);
     }
-];
-
-let nextEmployeeId = 5;
-
-const parseNumericId = (rawId) => {
-    if (!/^\d+$/.test(String(rawId))) {
-        return null;
-    }
-    return Number(rawId);
-};
-
-// GET /api/employees
-const getAllEmployees = (req, res) => {
-    res.status(200).json({ employees });
 };
 
 // GET /api/employees/:id
-const getEmployeeById = (req, res) => {
-    const id = parseNumericId(req.params.id);
-    if (id === null) {
-        return res.status(400).json({ message: "Invalid employee ID" });
-    }
+const getEmployeeById = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "Invalid employee ID" });
+        }
 
-    const employee = employees.find((item) => item.id === id);
-    if (!employee) {
-        return res.status(404).json({ message: "Employee not found" });
-    }
+        const user = await User.findById(id).select("-password");
+        if (!user) {
+            return res.status(404).json({ message: "Employee not found" });
+        }
 
-    res.status(200).json({ employee });
+        res.status(200).json({ employee: formatEmployeeFromUser(user) });
+    } catch (error) {
+        next(error);
+    }
 };
 
 // POST /api/employees
-const createEmployee = (req, res) => {
-    const { name, email, department, role } = req.body || {};
+const createEmployee = async (req, res, next) => {
+    try {
+        const { name, email, role = "Employee", password } = req.body || {};
 
-    if (!name || !email || !department || !role) {
-        return res.status(400).json({
-            message: "Name, email, department, and role are required"
+        if (!name || !email || !password) {
+            return res.status(400).json({
+                message: "Name, email, and password (min 6 chars) are required"
+            });
+        }
+
+        if (typeof password !== "string" || password.length < 6) {
+            return res.status(400).json({
+                message: "Password must contain at least 6 characters"
+            });
+        }
+
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const existingUser = await User.findOne({ email: normalizedEmail });
+        if (existingUser) {
+            return res.status(409).json({
+                message: "Email already registered"
+            });
+        }
+
+        const canAssignAnyRole = req.user?.role === "Admin";
+        const safeRole =
+            canAssignAnyRole && ALLOWED_ROLES.includes(role) ? role : "Employee";
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const created = await User.create({
+            fullName: String(name).trim(),
+            email: normalizedEmail,
+            password: hashedPassword,
+            role: safeRole,
+            isActive: true
         });
+
+        res.status(201).json({
+            message: "Employee added to MongoDB successfully!",
+            employee: formatEmployeeFromUser(created)
+        });
+    } catch (error) {
+        next(error);
     }
-
-    const newEmployee = {
-        id: nextEmployeeId,
-        name: String(name).trim(),
-        email: String(email).toLowerCase().trim(),
-        department: String(department).trim(),
-        role: String(role).trim()
-    };
-
-    nextEmployeeId += 1;
-    employees.push(newEmployee);
-
-    res.status(201).json({
-        message: "Employee added successfully!",
-        employee: newEmployee
-    });
 };
 
 // PUT /api/employees/:id
-const updateEmployee = (req, res) => {
-    const id = parseNumericId(req.params.id);
-    if (id === null) {
-        return res.status(400).json({ message: "Invalid employee ID" });
-    }
+const updateEmployee = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "Invalid employee ID" });
+        }
 
-    const index = employees.findIndex((item) => item.id === id);
-    if (index === -1) {
-        return res.status(404).json({ message: "Employee not found" });
-    }
+        const { name, email, role } = req.body || {};
+        if (!name || !email) {
+            return res.status(400).json({
+                message: "Name and email are required"
+            });
+        }
 
-    const { name, email, department, role } = req.body || {};
-    if (!name || !email || !department || !role) {
-        return res.status(400).json({
-            message: "Name, email, department, and role are required"
+        const normalizedEmail = String(email).toLowerCase().trim();
+        const duplicate = await User.findOne({
+            email: normalizedEmail,
+            _id: { $ne: id }
         });
+        if (duplicate) {
+            return res.status(409).json({ message: "Email already registered" });
+        }
+
+        const user = await User.findById(id).select("-password");
+        if (!user) {
+            return res.status(404).json({ message: "Employee not found" });
+        }
+
+        user.fullName = String(name).trim();
+        user.email = normalizedEmail;
+        if (req.user?.role === "Admin" && role && ALLOWED_ROLES.includes(role)) {
+            user.role = role;
+        }
+
+        await user.save();
+
+        res.status(200).json({
+            message: "Employee updated in MongoDB successfully!",
+            employee: formatEmployeeFromUser(user)
+        });
+    } catch (error) {
+        next(error);
     }
-
-    employees[index] = {
-        id,
-        name: String(name).trim(),
-        email: String(email).toLowerCase().trim(),
-        department: String(department).trim(),
-        role: String(role).trim()
-    };
-
-    res.status(200).json({
-        message: "Employee updated successfully!",
-        employee: employees[index]
-    });
 };
 
 // DELETE /api/employees/:id
-const deleteEmployee = (req, res) => {
-    const id = parseNumericId(req.params.id);
-    if (id === null) {
-        return res.status(400).json({ message: "Invalid employee ID" });
+const deleteEmployee = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ message: "Invalid employee ID" });
+        }
+
+        if (req.user && String(req.user._id) === String(id)) {
+            return res.status(400).json({
+                message: "You cannot delete your own logged-in account"
+            });
+        }
+
+        const deleted = await User.findByIdAndDelete(id).select("-password");
+        if (!deleted) {
+            return res.status(404).json({ message: "Employee not found" });
+        }
+
+        res.status(200).json({
+            message: "Employee deleted from MongoDB successfully!",
+            employee: formatEmployeeFromUser(deleted)
+        });
+    } catch (error) {
+        next(error);
     }
-
-    const index = employees.findIndex((item) => item.id === id);
-    if (index === -1) {
-        return res.status(404).json({ message: "Employee not found" });
-    }
-
-    const [removed] = employees.splice(index, 1);
-
-    res.status(200).json({
-        message: "Employee deleted successfully!",
-        employee: removed
-    });
 };
 
 module.exports = {

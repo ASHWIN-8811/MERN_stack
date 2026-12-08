@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import AiTaskSummarizer from "@/components/AiTaskSummarizer";
 import AppLayout from "@/components/AppLayout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -13,62 +14,73 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/context/useAuth";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/services/api";
-import { getEmployees } from "@/services/employeeService";
-import { deleteTask, getTaskById, updateTask } from "@/services/taskService";
-
-const DEFAULT_EMPLOYEES = [
-  "Aarav Mehta",
-  "Sophia Chen",
-  "Liam Brooks",
-  "Maya Patel",
-];
+import { getProjects } from "@/services/projectService";
+import {
+  deleteTask,
+  deleteTaskImage,
+  getTaskById,
+  updateTask,
+} from "@/services/taskService";
+import { getAssignableUsers } from "@/services/userService";
 
 function TaskDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "Admin";
+  const isEmployee = user?.role === "Employee";
+  const canEditAllFields = user?.role === "Admin" || user?.role === "Manager";
 
-  const [employeeOptions, setEmployeeOptions] = useState(DEFAULT_EMPLOYEES);
+  const [assignableUsers, setAssignableUsers] = useState([]);
+  const [projects, setProjects] = useState([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [assignedTo, setAssignedTo] = useState("");
   const [assignedEmployee, setAssignedEmployee] = useState("");
+  const [project, setProject] = useState("");
   const [priority, setPriority] = useState("Medium");
   const [dueDate, setDueDate] = useState("");
   const [status, setStatus] = useState("Pending");
+  const [aiSummary, setAiSummary] = useState("");
+  const [taskImage, setTaskImage] = useState({ url: "", publicId: "" });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [removingImage, setRemovingImage] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
-    async function loadTaskAndEmployees() {
+    async function loadTaskAndOptions() {
       try {
-        const [task, employees] = await Promise.all([
+        const [task, usersList, projectsData] = await Promise.all([
           getTaskById(id),
-          getEmployees().catch(() => []),
+          canEditAllFields ? getAssignableUsers().catch(() => []) : Promise.resolve([]),
+          getProjects().catch(() => ({ projects: [] })),
         ]);
 
         if (ignore) return;
 
-        if (employees.length > 0) {
-          const names = employees.map((e) => e.name);
-          if (task.assignedEmployee && !names.includes(task.assignedEmployee)) {
-            names.push(task.assignedEmployee);
-          }
-          setEmployeeOptions(names);
-        }
-
+        setAssignableUsers(usersList);
+        setProjects(projectsData.projects || []);
         setTitle(task.title || "");
         setDescription(task.description || "");
+        setAssignedTo(task.assignedTo?.id || "");
         setAssignedEmployee(task.assignedEmployee || "");
+        setProject(task.project?.id || "");
         setPriority(task.priority || "Medium");
         setDueDate(task.dueDate || "");
         setStatus(task.status || "Pending");
+        setAiSummary(task.aiSummary || "");
+        setTaskImage(task.image || { url: "", publicId: "" });
       } catch (error) {
         if (!ignore) {
           setErrorMessage(
@@ -82,38 +94,74 @@ function TaskDetailsPage() {
       }
     }
 
-    loadTaskAndEmployees();
+    loadTaskAndOptions();
 
     return () => {
       ignore = true;
     };
-  }, [id]);
+  }, [id, canEditAllFields]);
 
   const handleUpdate = async (event) => {
     event.preventDefault();
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (title.trim().length < 3) {
+    if (canEditAllFields && title.trim().length < 3) {
       setErrorMessage("Task title must be at least 3 characters.");
       return;
     }
 
+    const matchedUser = assignableUsers.find(
+      (u) => u.id === assignedTo || u.fullName === assignedEmployee
+    );
+
+    const payload = isEmployee
+      ? {
+          status,
+          description,
+          aiSummary,
+        }
+      : {
+          title,
+          description,
+          assignedEmployee: matchedUser ? matchedUser.fullName : assignedEmployee,
+          assignedTo: matchedUser ? matchedUser.id : "",
+          project,
+          priority,
+          dueDate,
+          status,
+          aiSummary,
+        };
+
     setSaving(true);
     try {
-      const data = await updateTask(id, {
-        title,
-        description,
-        assignedEmployee,
-        priority,
-        dueDate,
-        status,
-      });
+      const data = await updateTask(id, payload, selectedImage);
+      if (data.task?.image) {
+        setTaskImage(data.task.image);
+      }
+      setSelectedImage(null);
+      setFileInputKey((prev) => prev + 1);
       setSuccessMessage(data.message || "Task updated successfully!");
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "Failed to update task"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRemoveImage = async () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+    setRemovingImage(true);
+
+    try {
+      const data = await deleteTaskImage(id);
+      setTaskImage(data.task?.image || { url: "", publicId: "" });
+      setSuccessMessage(data.message || "Task image removed!");
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, "Failed to delete task image"));
+    } finally {
+      setRemovingImage(false);
     }
   };
 
@@ -148,7 +196,9 @@ function TaskDetailsPage() {
               Task Details &amp; Edit
             </CardTitle>
             <CardDescription>
-              View, update, or delete this task in MongoDB
+              {isEmployee
+                ? "You can update your assigned task status, notes, and generate an AI summary"
+                : "View, edit, summarize with AI, or manage Cloudinary task images"}
             </CardDescription>
           </CardHeader>
 
@@ -184,6 +234,7 @@ function TaskDetailsPage() {
                       id="edit-title"
                       type="text"
                       value={title}
+                      disabled={!canEditAllFields}
                       onChange={(e) => setTitle(e.target.value)}
                       required
                     />
@@ -199,29 +250,74 @@ function TaskDetailsPage() {
                     />
                   </div>
 
+                  {/* AI Task Auto-Summarizer (Task 14) */}
+                  <AiTaskSummarizer
+                    title={title}
+                    description={description}
+                    initialSummary={aiSummary}
+                    onSummaryGenerated={(summaryText) =>
+                      setAiSummary(summaryText)
+                    }
+                  />
+
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="edit-employee">Assigned Employee</Label>
+                      {canEditAllFields && assignableUsers.length > 0 ? (
+                        <Select
+                          id="edit-employee"
+                          value={assignedTo}
+                          onChange={(e) => {
+                            const selectedId = e.target.value;
+                            setAssignedTo(selectedId);
+                            const found = assignableUsers.find(
+                              (u) => u.id === selectedId
+                            );
+                            if (found) setAssignedEmployee(found.fullName);
+                          }}
+                          required
+                        >
+                          <option value="">Select employee</option>
+                          {assignableUsers.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.fullName} ({u.role})
+                            </option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <Input
+                          id="edit-employee"
+                          value={assignedEmployee}
+                          disabled
+                        />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="edit-project">Project</Label>
                       <Select
-                        id="edit-employee"
-                        value={assignedEmployee}
-                        onChange={(e) => setAssignedEmployee(e.target.value)}
-                        required
+                        id="edit-project"
+                        value={project}
+                        disabled={!canEditAllFields}
+                        onChange={(e) => setProject(e.target.value)}
                       >
-                        <option value="">Select employee</option>
-                        {employeeOptions.map((name) => (
-                          <option key={name} value={name}>
-                            {name}
+                        <option value="">No project (General)</option>
+                        {projects.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
                           </option>
                         ))}
                       </Select>
                     </div>
+                  </div>
 
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="edit-priority">Priority</Label>
                       <Select
                         id="edit-priority"
                         value={priority}
+                        disabled={!canEditAllFields}
                         onChange={(e) => setPriority(e.target.value)}
                       >
                         <option value="Low">Low</option>
@@ -229,15 +325,14 @@ function TaskDetailsPage() {
                         <option value="High">High</option>
                       </Select>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="edit-due-date">Due Date</Label>
                       <Input
                         id="edit-due-date"
                         type="date"
                         value={dueDate}
+                        disabled={!canEditAllFields}
                         onChange={(e) => setDueDate(e.target.value)}
                         required
                       />
@@ -252,22 +347,78 @@ function TaskDetailsPage() {
                       >
                         <option value="Pending">Pending</option>
                         <option value="In Progress">In Progress</option>
+                        <option value="In Review">In Review</option>
                         <option value="Completed">Completed</option>
                       </Select>
                     </div>
                   </div>
 
+                  {/* Task Image Preview & Replacement */}
+                  <div className="space-y-2">
+                    <Label htmlFor="edit-task-image">
+                      Task Image (Cloudinary · JPG, JPEG, PNG, WEBP · Max 2 MB)
+                    </Label>
+
+                    {taskImage?.url && (
+                      <div className="flex flex-col gap-3 rounded-md border border-gray-200 bg-gray-50 p-3 sm:flex-row sm:items-center">
+                        <img
+                          src={taskImage.url}
+                          alt={title}
+                          className="h-24 w-32 rounded border border-gray-300 object-cover"
+                        />
+                        <div className="flex-1 space-y-1 text-xs text-gray-600">
+                          <p>
+                            <strong>Public ID:</strong> {taskImage.publicId}
+                          </p>
+                          <a
+                            href={taskImage.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block text-blue-600 hover:underline"
+                          >
+                            Open full image
+                          </a>
+                        </div>
+                        {canEditAllFields && (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={removingImage}
+                            onClick={handleRemoveImage}
+                          >
+                            {removingImage ? "Removing..." : "Remove Image"}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+
+                    <Input
+                      key={fileInputKey}
+                      id="edit-task-image"
+                      type="file"
+                      accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                      onChange={(e) =>
+                        setSelectedImage(e.target.files?.[0] || null)
+                      }
+                    />
+                  </div>
+
                   <div className="flex flex-wrap justify-between gap-2 pt-2">
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="lg"
-                      disabled={deleting}
-                      onClick={handleDelete}
-                      className="h-10"
-                    >
-                      {deleting ? "Deleting..." : "Delete Task"}
-                    </Button>
+                    {isAdmin ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="lg"
+                        disabled={deleting}
+                        onClick={handleDelete}
+                        className="h-10"
+                      >
+                        {deleting ? "Deleting..." : "Delete Task"}
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
 
                     <Button
                       type="submit"

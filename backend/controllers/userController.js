@@ -1,30 +1,98 @@
 const bcrypt = require("bcryptjs");
+const { deleteFromCloudinary } = require("../config/cloudinaryConfig");
 const User = require("../model/User");
 
 const ALLOWED_ROLES = ["Admin", "Manager", "Employee"];
+
+const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const formatUser = (user) => ({
     id: user._id,
     fullName: user.fullName,
     email: user.email,
     role: user.role,
+    isActive: user.isActive !== false,
+    profileImage: {
+        url: user.profileImage?.url || "",
+        publicId: user.profileImage?.publicId || ""
+    },
     createdAt: user.createdAt,
     updatedAt: user.updatedAt
 });
 
-// GET /users
+// GET /api/users (Admin only - with search, filters, pagination)
 const getAllUsers = async (req, res, next) => {
     try {
-        const users = await User.find().select("-password").sort({ createdAt: -1 });
+        const {
+            search = "",
+            role = "",
+            isActive = "",
+            page = "1",
+            limit = "10"
+        } = req.query;
+
+        const filter = {};
+        if (search && String(search).trim()) {
+            const regex = new RegExp(escapeRegex(String(search).trim()), "i");
+            filter.$or = [{ fullName: regex }, { email: regex }];
+        }
+        if (role && ALLOWED_ROLES.includes(role)) {
+            filter.role = role;
+        }
+        if (isActive === "true") {
+            filter.isActive = true;
+        } else if (isActive === "false") {
+            filter.isActive = false;
+        }
+
+        const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+        const parsedLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+        const skip = (parsedPage - 1) * parsedLimit;
+
+        const [users, total] = await Promise.all([
+            User.find(filter)
+                .select("-password")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(parsedLimit),
+            User.countDocuments(filter)
+        ]);
+
         res.status(200).json({
-            users: users.map(formatUser)
+            users: users.map(formatUser),
+            pagination: {
+                total,
+                page: parsedPage,
+                limit: parsedLimit,
+                totalPages: Math.max(1, Math.ceil(total / parsedLimit))
+            }
         });
     } catch (error) {
         next(error);
     }
 };
 
-// GET /users/:id
+// GET /api/users/assignable (Admin & Manager - active users for dropdowns)
+const getAssignableUsers = async (req, res, next) => {
+    try {
+        const users = await User.find({ isActive: { $ne: false } })
+            .select("fullName email role")
+            .sort({ fullName: 1 });
+
+        res.status(200).json({
+            users: users.map((user) => ({
+                id: user._id,
+                fullName: user.fullName,
+                email: user.email,
+                role: user.role
+            }))
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// GET /api/users/:id
 const getUserById = async (req, res, next) => {
     try {
         const user = await User.findById(req.params.id).select("-password");
@@ -38,10 +106,10 @@ const getUserById = async (req, res, next) => {
     }
 };
 
-// POST /users (and POST /auth/register)
+// POST /api/users and POST /api/auth/register
 const createUser = async (req, res, next) => {
     try {
-        const { fullName, email, password, role } = req.body || {};
+        const { fullName, email, password, role, isActive } = req.body || {};
 
         if (!fullName || !email || !password) {
             return res.status(400).json({
@@ -63,14 +131,18 @@ const createUser = async (req, res, next) => {
             });
         }
 
-        const safeRole = ALLOWED_ROLES.includes(role) ? role : "Employee";
+        const canAssignRoles = req.user?.role === "Admin";
+        const safeRole =
+            canAssignRoles && ALLOWED_ROLES.includes(role) ? role : "Employee";
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const newUser = new User({
             fullName: String(fullName).trim(),
             email: normalizedEmail,
             password: hashedPassword,
-            role: safeRole
+            role: safeRole,
+            isActive:
+                canAssignRoles && typeof isActive === "boolean" ? isActive : true
         });
 
         await newUser.save();
@@ -84,11 +156,11 @@ const createUser = async (req, res, next) => {
     }
 };
 
-// PUT /users/:id
+// PUT /api/users/:id
 const updateUser = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const { fullName, email, password, role } = req.body || {};
+        const { fullName, email, password, role, isActive } = req.body || {};
 
         if (!fullName || !email) {
             return res.status(400).json({
@@ -130,6 +202,9 @@ const updateUser = async (req, res, next) => {
         if (role) {
             user.role = role;
         }
+        if (typeof isActive === "boolean") {
+            user.isActive = isActive;
+        }
         if (password) {
             user.password = await bcrypt.hash(password, 10);
         }
@@ -145,12 +220,64 @@ const updateUser = async (req, res, next) => {
     }
 };
 
-// DELETE /users/:id
+// PATCH /api/users/:id/status (Admin only - Activate / Deactivate)
+const toggleUserStatus = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        if (req.user && String(req.user._id) === String(id)) {
+            return res.status(400).json({
+                message: "You cannot deactivate your own active Admin account"
+            });
+        }
+
+        const user = await User.findById(id).select("-password");
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        if (typeof req.body?.isActive === "boolean") {
+            user.isActive = req.body.isActive;
+        } else {
+            user.isActive = !(user.isActive !== false);
+        }
+
+        await user.save();
+
+        res.status(200).json({
+            message: user.isActive
+                ? "User account activated!"
+                : "User account deactivated!",
+            user: formatUser(user)
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// DELETE /api/users/:id
 const deleteUser = async (req, res, next) => {
     try {
+        if (req.user && String(req.user._id) === String(req.params.id)) {
+            return res.status(400).json({
+                message: "You cannot delete your own logged-in Admin account"
+            });
+        }
+
         const deletedUser = await User.findByIdAndDelete(req.params.id).select("-password");
         if (!deletedUser) {
             return res.status(404).json({ message: "User not found" });
+        }
+
+        if (deletedUser.profileImage?.publicId) {
+            try {
+                await deleteFromCloudinary(deletedUser.profileImage.publicId);
+            } catch (cloudinaryError) {
+                console.error(
+                    "Failed to remove Cloudinary image for deleted user:",
+                    cloudinaryError.message
+                );
+            }
         }
 
         res.status(200).json({
@@ -165,8 +292,10 @@ const deleteUser = async (req, res, next) => {
 module.exports = {
     formatUser,
     getAllUsers,
+    getAssignableUsers,
     getUserById,
     createUser,
     updateUser,
+    toggleUserStatus,
     deleteUser
 };

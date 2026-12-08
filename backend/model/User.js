@@ -30,6 +30,20 @@ const userSchema = new mongoose.Schema(
                 message: "Role must be Admin, Manager, or Employee"
             },
             default: "Employee"
+        },
+        isActive: {
+            type: Boolean,
+            default: true
+        },
+        profileImage: {
+            url: {
+                type: String,
+                default: ""
+            },
+            publicId: {
+                type: String,
+                default: ""
+            }
         }
     },
     {
