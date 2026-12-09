@@ -3,6 +3,7 @@ const Project = require("../model/Project");
 const Task = require("../model/Task");
 const Team = require("../model/Team");
 const User = require("../model/User");
+const { recordUserAction } = require("../services/auditService");
 
 const ALLOWED_STATUSES = ["Planning", "Active", "On Hold", "Completed"];
 
@@ -74,6 +75,25 @@ const getAccessibleTeamIds = async (userId) => {
         $or: [{ leader: userId }, { members: userId }]
     }).select("_id");
     return teams.map((t) => t._id);
+};
+
+const canUserAccessProject = async (project, user) => {
+    if (user.role === "Admin") {
+        return true;
+    }
+
+    const userId = String(user._id);
+    const isManager = String(project.manager?._id || project.manager) === userId;
+    const isTeamMember =
+        project.team &&
+        (String(project.team.leader) === userId ||
+            (project.team.members || []).some((member) => String(member) === userId));
+    const hasAssignedTask = await Task.exists({
+        project: project._id,
+        assignedTo: user._id
+    });
+
+    return isManager || isTeamMember || Boolean(hasAssignedTask);
 };
 
 // GET /api/projects
@@ -158,23 +178,10 @@ const getProjectById = async (req, res, next) => {
             return res.status(404).json({ message: "Project not found" });
         }
 
-        if (req.user.role !== "Admin") {
-            const userId = String(req.user._id);
-            const isManager = String(project.manager?._id || project.manager) === userId;
-            const isTeamMember =
-                project.team &&
-                (String(project.team.leader) === userId ||
-                    (project.team.members || []).some((m) => String(m) === userId));
-            const hasAssignedTask = await Task.exists({
-                project: project._id,
-                assignedTo: req.user._id
+        if (!(await canUserAccessProject(project, req.user))) {
+            return res.status(403).json({
+                message: "Forbidden: You do not have access to this project"
             });
-
-            if (!isManager && !isTeamMember && !hasAssignedTask) {
-                return res.status(403).json({
-                    message: "Forbidden: You do not have access to this project"
-                });
-            }
         }
 
         const progressMap = await computeProgressMap([project._id]);
@@ -187,6 +194,45 @@ const getProjectById = async (req, res, next) => {
                     progress: 0
                 }
             )
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// GET /api/projects/:id/tasks
+const getProjectTasks = async (req, res, next) => {
+    try {
+        const project = await Project.findById(req.params.id)
+            .populate("manager", "fullName")
+            .populate("team", "leader members");
+
+        if (!project) {
+            return res.status(404).json({ message: "Project not found" });
+        }
+
+        if (!(await canUserAccessProject(project, req.user))) {
+            return res.status(403).json({
+                message: "Forbidden: You do not have access to this project's tasks"
+            });
+        }
+
+        const tasks = await Task.find({ project: project._id })
+            .select("title assignedEmployee assignedTo priority status dueDate")
+            .populate("assignedTo", "fullName")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            tasks: tasks.map((task) => ({
+                id: task._id,
+                title: task.title,
+                assignedEmployee: task.assignedTo?.fullName || task.assignedEmployee,
+                priority: task.priority,
+                status: task.status,
+                dueDate: task.dueDate
+                    ? new Date(task.dueDate).toISOString().split("T")[0]
+                    : ""
+            }))
         });
     } catch (error) {
         next(error);
@@ -267,6 +313,12 @@ const createProject = async (req, res, next) => {
         });
 
         await project.save();
+        recordUserAction(req, {
+            action: "created",
+            entity: "project",
+            entityId: project._id,
+            details: { name: project.name, status: project.status }
+        });
         await project.populate("manager", "fullName email role");
         await project.populate("team", "name");
 
@@ -352,6 +404,12 @@ const updateProject = async (req, res, next) => {
         }
 
         await project.save();
+        recordUserAction(req, {
+            action: "updated",
+            entity: "project",
+            entityId: project._id,
+            details: { name: project.name, status: project.status }
+        });
         await project.populate("manager", "fullName email role");
         await project.populate("team", "name");
 
@@ -380,6 +438,12 @@ const deleteProject = async (req, res, next) => {
             return res.status(404).json({ message: "Project not found" });
         }
 
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "project",
+            entityId: deleted._id,
+            details: { name: deleted.name, status: deleted.status }
+        });
         await Task.updateMany({ project: deleted._id }, { project: null });
 
         res.status(200).json({
@@ -393,6 +457,7 @@ const deleteProject = async (req, res, next) => {
 module.exports = {
     getAllProjects,
     getProjectById,
+    getProjectTasks,
     createProject,
     updateProject,
     deleteProject

@@ -10,6 +10,11 @@ export const getProjectById = async (id) => {
   return response.data.project;
 };
 
+export const getProjectTasks = async (id) => {
+  const response = await api.get(`/projects/${id}/tasks`);
+  return response.data;
+};
+
 export const createProject = async (projectData) => {
   const response = await api.post("/projects", projectData);
   return response.data;

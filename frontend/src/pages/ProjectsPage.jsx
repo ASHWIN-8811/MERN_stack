@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import ProjectTaskList from "@/components/ProjectTaskList";
 import { useAuth } from "@/context/useAuth";
 import { getApiErrorMessage } from "@/services/api";
 import {
@@ -466,6 +467,11 @@ function ProjectsPage() {
                           />
                         </div>
                       </div>
+
+                      <ProjectTaskList
+                        projectId={project.id}
+                        totalTasks={project.totalTasks}
+                      />
                     </div>
                   ))}
                 </div>

@@ -2,6 +2,7 @@ const {
     summarizeTaskDescription,
     generateAiChatReply
 } = require("../services/aiService");
+const { recordUserAction } = require("../services/auditService");
 
 // POST /api/ai/summarize (Protected + Rate Limited)
 const summarizeTask = async (req, res, next) => {
@@ -17,6 +18,11 @@ const summarizeTask = async (req, res, next) => {
         const result = await summarizeTaskDescription({
             title: String(title).trim(),
             description: String(description).trim()
+        });
+        recordUserAction(req, {
+            action: "generated an AI summary for",
+            entity: "task",
+            details: { title: String(title).trim(), model: result.model }
         });
 
         res.status(200).json({
@@ -44,6 +50,11 @@ const chatWithAi = async (req, res, next) => {
         const result = await generateAiChatReply({
             message: String(message).trim(),
             history
+        });
+        recordUserAction(req, {
+            action: "used",
+            entity: "AI chat",
+            details: { model: result.model }
         });
 
         res.status(200).json({

@@ -2,10 +2,13 @@ const mongoose = require("mongoose");
 const Task = require("../model/Task");
 const Project = require("../model/Project");
 const User = require("../model/User");
+const { notifyTaskAssigned } = require("../services/socketService");
 const {
     uploadBufferToCloudinary,
     deleteFromCloudinary
 } = require("../config/cloudinaryConfig");
+const logger = require("../services/logger");
+const { recordUserAction } = require("../services/auditService");
 
 const ALLOWED_PRIORITIES = ["Low", "Medium", "High"];
 const ALLOWED_STATUSES = ["Pending", "In Progress", "In Review", "Completed"];
@@ -289,8 +292,23 @@ const createTask = async (req, res, next) => {
         });
 
         await newTask.save();
+        recordUserAction(req, {
+            action: "created",
+            entity: "task",
+            entityId: newTask._id,
+            details: {
+                title: newTask.title,
+                assignedEmployee: newTask.assignedEmployee,
+                status: newTask.status,
+                priority: newTask.priority,
+                projectId: newTask.project ? String(newTask.project) : null
+            }
+        });
         await newTask.populate("assignedTo", "fullName email role");
         await newTask.populate("project", "name status");
+        if (newTask.assignedTo?.role === "Employee") {
+            notifyTaskAssigned(newTask, req.user.fullName);
+        }
 
         res.status(201).json({
             message: "Task created successfully!",
@@ -318,6 +336,8 @@ const updateTask = async (req, res, next) => {
             return res.status(404).json({ message: "Task not found" });
         }
 
+        const previousAssigneeId = String(task.assignedTo || "");
+        const previousStatus = task.status;
         const isEmployee = req.user.role === "Employee";
         if (isEmployee && !canEmployeeAccessTask(task, req.user)) {
             return res.status(403).json({
@@ -439,6 +459,21 @@ const updateTask = async (req, res, next) => {
         }
 
         await task.save();
+        recordUserAction(req, {
+            action:
+                isEmployee && task.status !== previousStatus
+                    ? "changed status of"
+                    : "updated",
+            entity: "task",
+            entityId: task._id,
+            details: {
+                title: task.title,
+                previousStatus,
+                status: task.status,
+                assignedEmployee: task.assignedEmployee,
+                priority: task.priority
+            }
+        });
 
         if (
             uploadedResult &&
@@ -448,15 +483,22 @@ const updateTask = async (req, res, next) => {
             try {
                 await deleteFromCloudinary(previousPublicId);
             } catch (cleanupError) {
-                console.error(
-                    "Warning: failed to delete previous task image:",
-                    cleanupError.message
-                );
+                logger.warn("Failed to delete previous task image", {
+                    error: cleanupError.message
+                });
             }
         }
 
         await task.populate("assignedTo", "fullName email role");
         await task.populate("project", "name status");
+
+        if (
+            !isEmployee &&
+            task.assignedTo?.role === "Employee" &&
+            String(task.assignedTo._id) !== previousAssigneeId
+        ) {
+            notifyTaskAssigned(task, req.user.fullName);
+        }
 
         res.status(200).json({
             message: "Task updated successfully!",
@@ -495,6 +537,12 @@ const deleteTaskImage = async (req, res, next) => {
         await task.save();
         await task.populate("assignedTo", "fullName email role");
         await task.populate("project", "name status");
+        recordUserAction(req, {
+            action: "removed image from",
+            entity: "task",
+            entityId: task._id,
+            details: { title: task.title }
+        });
 
         res.status(200).json({
             message: "Task image deleted successfully!",
@@ -513,14 +561,23 @@ const deleteTask = async (req, res, next) => {
             return res.status(404).json({ message: "Task not found" });
         }
 
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "task",
+            entityId: deletedTask._id,
+            details: {
+                title: deletedTask.title,
+                assignedEmployee: deletedTask.assignedEmployee
+            }
+        });
+
         if (deletedTask.image?.publicId) {
             try {
                 await deleteFromCloudinary(deletedTask.image.publicId);
             } catch (cleanupError) {
-                console.error(
-                    "Warning: failed to delete task image from Cloudinary:",
-                    cleanupError.message
-                );
+                logger.warn("Failed to delete task image from Cloudinary", {
+                    error: cleanupError.message
+                });
             }
         }
 

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { AuthProvider } from "@/context/AuthContext";
+import TaskAssignmentNotifications from "@/components/TaskAssignmentNotifications";
 import LandingPage from "@/pages/LandingPage";
 import LoginPage from "@/pages/LoginPage";
 import RegisterPage from "@/pages/RegisterPage";
@@ -16,11 +17,13 @@ import ProfilePage from "@/pages/ProfilePage";
 import TeamsPage from "@/pages/TeamsPage";
 import ProjectsPage from "@/pages/ProjectsPage";
 import AiChatPage from "@/pages/AiChatPage";
+import LogsPage from "@/pages/LogsPage";
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <TaskAssignmentNotifications />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -103,6 +106,14 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["Admin"]}>
                 <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/logs"
+            element={
+              <ProtectedRoute allowedRoles={["Admin"]}>
+                <LogsPage />
               </ProtectedRoute>
             }
           />

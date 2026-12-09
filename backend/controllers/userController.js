@@ -1,6 +1,8 @@
 const bcrypt = require("bcryptjs");
 const { deleteFromCloudinary } = require("../config/cloudinaryConfig");
 const User = require("../model/User");
+const logger = require("../services/logger");
+const { recordUserAction } = require("../services/auditService");
 
 const ALLOWED_ROLES = ["Admin", "Manager", "Employee"];
 
@@ -146,6 +148,17 @@ const createUser = async (req, res, next) => {
         });
 
         await newUser.save();
+        recordUserAction(req, {
+            actor: req.user || newUser,
+            action: req.user ? "created" : "registered",
+            entity: req.user ? "user" : "account",
+            entityId: newUser._id,
+            details: {
+                name: newUser.fullName,
+                email: newUser.email,
+                role: newUser.role
+            }
+        });
 
         res.status(201).json({
             message: "Registration successful!",
@@ -197,6 +210,20 @@ const updateUser = async (req, res, next) => {
             return res.status(404).json({ message: "User not found" });
         }
 
+        const changes = {
+            name: { from: user.fullName, to: String(fullName).trim() },
+            email: { from: user.email, to: normalizedEmail }
+        };
+        if (role && role !== user.role) {
+            changes.role = { from: user.role, to: role };
+        }
+        if (typeof isActive === "boolean" && isActive !== user.isActive) {
+            changes.isActive = { from: user.isActive, to: isActive };
+        }
+        if (password) {
+            changes.passwordChanged = true;
+        }
+
         user.fullName = String(fullName).trim();
         user.email = normalizedEmail;
         if (role) {
@@ -210,6 +237,16 @@ const updateUser = async (req, res, next) => {
         }
 
         await user.save();
+        recordUserAction(req, {
+            action: "updated",
+            entity: "user",
+            entityId: user._id,
+            details: {
+                name: user.fullName,
+                email: user.email,
+                changes
+            }
+        });
 
         res.status(200).json({
             message: "User updated successfully!",
@@ -236,6 +273,7 @@ const toggleUserStatus = async (req, res, next) => {
             return res.status(404).json({ message: "User not found" });
         }
 
+        const previousStatus = user.isActive !== false;
         if (typeof req.body?.isActive === "boolean") {
             user.isActive = req.body.isActive;
         } else {
@@ -243,6 +281,17 @@ const toggleUserStatus = async (req, res, next) => {
         }
 
         await user.save();
+        recordUserAction(req, {
+            action: user.isActive ? "activated" : "deactivated",
+            entity: "user",
+            entityId: user._id,
+            details: {
+                name: user.fullName,
+                email: user.email,
+                previousStatus,
+                isActive: user.isActive
+            }
+        });
 
         res.status(200).json({
             message: user.isActive
@@ -269,14 +318,24 @@ const deleteUser = async (req, res, next) => {
             return res.status(404).json({ message: "User not found" });
         }
 
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "user",
+            entityId: deletedUser._id,
+            details: {
+                name: deletedUser.fullName,
+                email: deletedUser.email,
+                role: deletedUser.role
+            }
+        });
+
         if (deletedUser.profileImage?.publicId) {
             try {
                 await deleteFromCloudinary(deletedUser.profileImage.publicId);
             } catch (cloudinaryError) {
-                console.error(
-                    "Failed to remove Cloudinary image for deleted user:",
-                    cloudinaryError.message
-                );
+                logger.warn("Failed to remove Cloudinary image for deleted user", {
+                    error: cloudinaryError.message
+                });
             }
         }
 

@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { test } = require("node:test");
+const auditLogger = require("../services/auditLogger");
 const User = require("../model/User");
 const RevokedToken = require("../model/RevokedToken");
 const {
@@ -73,6 +74,7 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
     const originalFindById = User.findById;
     const originalExists = RevokedToken.exists;
     const originalUpdateOne = RevokedToken.updateOne;
+    const originalAuditLog = auditLogger.log;
     const revokedHashes = new Set();
     const storedRevocations = new Map();
     const users = [
@@ -95,6 +97,7 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
     ];
 
     process.env.JWT_SECRET = TEST_SECRET;
+    auditLogger.log = () => {};
     User.findOne = (filter) => ({
         select: async () => users.find((user) => user.email === filter.email) || null
     });
@@ -305,5 +308,6 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
         User.findById = originalFindById;
         RevokedToken.exists = originalExists;
         RevokedToken.updateOne = originalUpdateOne;
+        auditLogger.log = originalAuditLog;
     }
 });

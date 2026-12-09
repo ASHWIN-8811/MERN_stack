@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Team = require("../model/Team");
 const Project = require("../model/Project");
 const User = require("../model/User");
+const { recordUserAction } = require("../services/auditService");
 
 const escapeRegex = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -155,6 +156,16 @@ const createTeam = async (req, res, next) => {
         });
 
         await team.save();
+        recordUserAction(req, {
+            action: "created",
+            entity: "team",
+            entityId: team._id,
+            details: {
+                name: team.name,
+                leader: leaderUser.fullName,
+                memberCount: team.members.length
+            }
+        });
         await team.populate("leader", "fullName email role");
         await team.populate("members", "fullName email role");
 
@@ -212,6 +223,16 @@ const updateTeam = async (req, res, next) => {
         }
 
         await team.save();
+        recordUserAction(req, {
+            action: "updated",
+            entity: "team",
+            entityId: team._id,
+            details: {
+                name: team.name,
+                leader: team.leader?.fullName,
+                memberCount: team.members.length
+            }
+        });
         await team.populate("leader", "fullName email role");
         await team.populate("members", "fullName email role");
 
@@ -261,6 +282,16 @@ const addTeamMember = async (req, res, next) => {
 
         team.members.push(memberId);
         await team.save();
+        recordUserAction(req, {
+            action: "added member to",
+            entity: "team",
+            entityId: team._id,
+            details: {
+                name: team.name,
+                memberName: userToAdd.fullName,
+                memberEmail: userToAdd.email
+            }
+        });
         await team.populate("leader", "fullName email role");
         await team.populate("members", "fullName email role");
 
@@ -294,10 +325,24 @@ const removeTeamMember = async (req, res, next) => {
             });
         }
 
+        const wasMember = team.members.some(
+            (existingId) => String(existingId) === String(memberId)
+        );
         team.members = team.members.filter(
             (existingId) => String(existingId) !== String(memberId)
         );
         await team.save();
+        if (wasMember) {
+            recordUserAction(req, {
+                action: "removed member from",
+                entity: "team",
+                entityId: team._id,
+                details: {
+                    name: team.name,
+                    memberId
+                }
+            });
+        }
         await team.populate("leader", "fullName email role");
         await team.populate("members", "fullName email role");
 
@@ -318,6 +363,12 @@ const deleteTeam = async (req, res, next) => {
             return res.status(404).json({ message: "Team not found" });
         }
 
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "team",
+            entityId: deletedTeam._id,
+            details: { name: deletedTeam.name }
+        });
         await Project.updateMany({ team: deletedTeam._id }, { team: null });
 
         res.status(200).json({

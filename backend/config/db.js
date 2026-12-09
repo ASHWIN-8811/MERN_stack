@@ -1,15 +1,20 @@
 const mongoose = require("mongoose");
 const RevokedToken = require("../model/RevokedToken");
+const logger = require("../services/logger");
 
 const connectDB = async () => {
     try {
         await mongoose.connect(process.env.MONGO_URI);
         await RevokedToken.createIndexes();
 
-        console.log("MongoDB Connected Successfully!");
-        console.log("Database Name:", mongoose.connection.name);
+        logger.info("MongoDB connected successfully", {
+            database: mongoose.connection.name
+        });
     } catch (error) {
-        console.error("MongoDB Connection Error:", error.message);
+        logger.error("MongoDB connection failed", {
+            error: error.message,
+            stack: error.stack
+        });
         process.exit(1);
     }
 };

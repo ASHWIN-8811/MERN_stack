@@ -4,6 +4,8 @@ const {
 } = require("../config/cloudinaryConfig");
 const User = require("../model/User");
 const { formatUser } = require("./userController");
+const logger = require("../services/logger");
+const { recordUserAction } = require("../services/auditService");
 
 // POST /api/auth/profile-image (Protected)
 const uploadProfileImage = async (req, res, next) => {
@@ -40,12 +42,16 @@ const uploadProfileImage = async (req, res, next) => {
             try {
                 await deleteFromCloudinary(previousPublicId);
             } catch (cleanupError) {
-                console.error(
-                    "Warning: failed to delete previous Cloudinary image:",
-                    cleanupError.message
-                );
+                logger.warn("Failed to delete previous Cloudinary image", {
+                    error: cleanupError.message
+                });
             }
         }
+        recordUserAction(req, {
+            action: "uploaded",
+            entity: "profile image",
+            entityId: user._id
+        });
 
         res.status(200).json({
             message: "Profile image uploaded successfully!",
@@ -57,8 +63,10 @@ const uploadProfileImage = async (req, res, next) => {
         if (uploadedResult?.public_id) {
             try {
                 await deleteFromCloudinary(uploadedResult.public_id);
-            } catch {
-                // Ignore cleanup failure
+            } catch (cleanupError) {
+                logger.warn("Failed to clean up uploaded profile image", {
+                    error: cleanupError.message
+                });
             }
         }
         next(error);
@@ -88,6 +96,11 @@ const deleteProfileImage = async (req, res, next) => {
         };
 
         await user.save();
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "profile image",
+            entityId: user._id
+        });
 
         res.status(200).json({
             message: "Profile image deleted successfully!",

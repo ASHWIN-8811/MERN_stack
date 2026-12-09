@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { CheckCircle, ClipboardList, Database, Users } from "lucide-react";
-import SystemBanner from "@/components/SystemBanner";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,7 +36,6 @@ const features = [
 function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-gray-100">
-      <SystemBanner />
       <Navbar />
 
       <main className="flex-1">

@@ -1,4 +1,5 @@
 const multer = require("multer");
+const logger = require("../services/logger");
 
 const notFoundHandler = (req, res) => {
     res.status(404).json({
@@ -46,7 +47,7 @@ const errorHandler = (err, req, res, next) => {
         });
     }
 
-    console.error("Server Error:", err);
+    logger.error("Server Error", { error: err.message, stack: err.stack });
 
     res.status(err.statusCode || 500).json({
         message: err.message || "Internal server error"

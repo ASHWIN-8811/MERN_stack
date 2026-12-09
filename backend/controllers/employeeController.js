@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const User = require("../model/User");
+const { recordUserAction } = require("../services/auditService");
 
 const ALLOWED_ROLES = ["Admin", "Manager", "Employee"];
 
@@ -89,6 +90,16 @@ const createEmployee = async (req, res, next) => {
             role: safeRole,
             isActive: true
         });
+        recordUserAction(req, {
+            action: "created",
+            entity: "employee",
+            entityId: created._id,
+            details: {
+                name: created.fullName,
+                email: created.email,
+                role: created.role
+            }
+        });
 
         res.status(201).json({
             message: "Employee added to MongoDB successfully!",
@@ -128,6 +139,14 @@ const updateEmployee = async (req, res, next) => {
             return res.status(404).json({ message: "Employee not found" });
         }
 
+        const changes = {
+            name: { from: user.fullName, to: String(name).trim() },
+            email: { from: user.email, to: normalizedEmail }
+        };
+        if (req.user?.role === "Admin" && role && ALLOWED_ROLES.includes(role) && role !== user.role) {
+            changes.role = { from: user.role, to: role };
+        }
+
         user.fullName = String(name).trim();
         user.email = normalizedEmail;
         if (req.user?.role === "Admin" && role && ALLOWED_ROLES.includes(role)) {
@@ -135,6 +154,16 @@ const updateEmployee = async (req, res, next) => {
         }
 
         await user.save();
+        recordUserAction(req, {
+            action: "updated",
+            entity: "employee",
+            entityId: user._id,
+            details: {
+                name: user.fullName,
+                email: user.email,
+                changes
+            }
+        });
 
         res.status(200).json({
             message: "Employee updated in MongoDB successfully!",
@@ -163,6 +192,17 @@ const deleteEmployee = async (req, res, next) => {
         if (!deleted) {
             return res.status(404).json({ message: "Employee not found" });
         }
+
+        recordUserAction(req, {
+            action: "deleted",
+            entity: "employee",
+            entityId: deleted._id,
+            details: {
+                name: deleted.fullName,
+                email: deleted.email,
+                role: deleted.role
+            }
+        });
 
         res.status(200).json({
             message: "Employee deleted from MongoDB successfully!",

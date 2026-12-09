@@ -3,6 +3,8 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const RevokedToken = require("../model/RevokedToken");
 const User = require("../model/User");
+const { disconnectTokenSockets } = require("../services/socketService");
+const { recordUserAction } = require("../services/auditService");
 const { formatUser, createUser } = require("./userController");
 
 const getCookieOptions = () => ({
@@ -68,6 +70,11 @@ const loginUser = async (req, res, next) => {
         const token = generateToken(user);
 
         res.cookie("token", token, getCookieOptions());
+        recordUserAction(req, {
+            actor: user,
+            action: "logged in to",
+            entity: "PulseWorks"
+        });
 
         res.status(200).json({
             message: "Login successful!",
@@ -100,6 +107,12 @@ const logoutUser = async (req, res, next) => {
                 throw error;
             }
         }
+
+        disconnectTokenSockets(req.auth?.tokenHash);
+        recordUserAction(req, {
+            action: "logged out of",
+            entity: "PulseWorks"
+        });
 
         res.clearCookie("token", {
             httpOnly: true,

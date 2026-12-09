@@ -5,6 +5,7 @@ const validateObjectId = require("../middleware/validateObjectId");
 const {
     getAllProjects,
     getProjectById,
+    getProjectTasks,
     createProject,
     updateProject,
     deleteProject
@@ -15,6 +16,7 @@ const router = express.Router();
 router.use(authMiddleware);
 
 router.get("/", getAllProjects);
+router.get("/:id/tasks", validateObjectId, getProjectTasks);
 router.get("/:id", validateObjectId, getProjectById);
 router.post("/", authorizeRoles("Admin", "Manager"), createProject);
 router.put(
