@@ -70,6 +70,7 @@ const runRoleCheck = (user, ...roles) => {
 
 test("JWT login, logout revocation, independent sessions, and authorization", async (t) => {
     const originalSecret = process.env.JWT_SECRET;
+    const originalNodeEnv = process.env.NODE_ENV;
     const originalFindOne = User.findOne;
     const originalFindById = User.findById;
     const originalExists = RevokedToken.exists;
@@ -97,6 +98,7 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
     ];
 
     process.env.JWT_SECRET = TEST_SECRET;
+    process.env.NODE_ENV = "production";
     auditLogger.log = () => {};
     User.findOne = (filter) => ({
         select: async () => users.find((user) => user.email === filter.email) || null
@@ -166,6 +168,8 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             assert.equal(adminResponse.statusCode, 200);
             assert.equal(employeeResponse.statusCode, 200);
             assert.equal(adminResponse.cookies.token.value, adminToken);
+            assert.equal(adminResponse.cookies.token.options.secure, true);
+            assert.equal(adminResponse.cookies.token.options.sameSite, "none");
             assert.notEqual(adminToken, adminSecondToken);
             assert.notEqual(adminToken, employeeToken);
             assert.equal(
@@ -200,6 +204,8 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
 
             assert.equal(firstLogout.statusCode, 200);
             assert.equal(firstLogout.clearedCookies[0].name, "token");
+            assert.equal(firstLogout.clearedCookies[0].options.secure, true);
+            assert.equal(firstLogout.clearedCookies[0].options.sameSite, "none");
             assert.equal(revokedHashes.size, 1);
             const [tokenHash, storedRevocation] = [...storedRevocations.entries()][0];
             assert.match(tokenHash, /^[a-f0-9]{64}$/);
@@ -303,6 +309,11 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             delete process.env.JWT_SECRET;
         } else {
             process.env.JWT_SECRET = originalSecret;
+        }
+        if (originalNodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = originalNodeEnv;
         }
         User.findOne = originalFindOne;
         User.findById = originalFindById;

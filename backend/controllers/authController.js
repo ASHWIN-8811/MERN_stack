@@ -7,10 +7,14 @@ const { disconnectTokenSockets } = require("../services/socketService");
 const { recordUserAction } = require("../services/auditService");
 const { formatUser, createUser } = require("./userController");
 
-const getCookieOptions = () => ({
+const getCookieSecurityOptions = () => ({
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax"
+});
+
+const getCookieOptions = () => ({
+    ...getCookieSecurityOptions(),
     maxAge: 24 * 60 * 60 * 1000
 });
 
@@ -114,11 +118,7 @@ const logoutUser = async (req, res, next) => {
             entity: "PulseWorks"
         });
 
-        res.clearCookie("token", {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax"
-        });
+        res.clearCookie("token", getCookieSecurityOptions());
 
         res.status(200).json({
             message: "Logged out successfully!"

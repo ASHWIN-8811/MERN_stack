@@ -16,7 +16,10 @@ function TaskAssignmentNotifications() {
     }
 
     const activeTimers = timers.current;
-    const socket = io(new URL(API_BASE_URL, window.location.origin).origin, {
+    const socketUrl =
+      import.meta.env.VITE_SOCKET_URL ||
+      new URL(API_BASE_URL, window.location.origin).origin;
+    const socket = io(socketUrl, {
       withCredentials: true,
     });
 
