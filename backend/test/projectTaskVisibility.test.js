@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const { test } = require("node:test");
+const { test } = require("@jest/globals");
 const Project = require("../model/Project");
 const Task = require("../model/Task");
 const { getProjectTasks } = require("../controllers/projectController");

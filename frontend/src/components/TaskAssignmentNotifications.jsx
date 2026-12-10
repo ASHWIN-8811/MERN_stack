@@ -16,9 +16,7 @@ function TaskAssignmentNotifications() {
     }
 
     const activeTimers = timers.current;
-    const socketUrl =
-      import.meta.env.VITE_SOCKET_URL ||
-      new URL(API_BASE_URL, window.location.origin).origin;
+    const socketUrl = new URL(API_BASE_URL, window.location.origin).origin;
     const socket = io(socketUrl, {
       withCredentials: true,
     });
@@ -27,6 +25,8 @@ function TaskAssignmentNotifications() {
       if (!payload?.task?.id || !payload.task.title) {
         return;
       }
+
+      window.dispatchEvent(new Event("pulseworks:task-assigned"));
 
       const id = `${payload.task.id}-${Date.now()}`;
       setNotifications((current) => [

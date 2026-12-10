@@ -23,10 +23,9 @@ Set this environment variable for the Production environment:
 
 - `VITE_API_URL`: the Render service URL followed by `/api`, for example
   `/api`. The Vercel rewrite proxies these requests to Render, keeping
-  cookie-authenticated API calls same-origin in the browser.
-- `VITE_SOCKET_URL`: the Render service origin,
-  `https://mern-stack-h563.onrender.com`, for Socket.IO. This value and
-  `VITE_API_URL` are set in `frontend/.env.production`.
+  cookie-authenticated API and Socket.IO requests same-origin in the browser.
+  Socket.IO uses the Vercel origin and is proxied through `/socket.io`.
+  `VITE_API_URL` is set in `frontend/.env.production`.
 
 The `frontend/vercel.json` rewrite lets React Router serve nested routes on
 direct navigation and page refresh.

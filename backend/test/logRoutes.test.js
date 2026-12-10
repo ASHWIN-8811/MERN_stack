@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const { test } = require("node:test");
+const { test } = require("@jest/globals");
 const RevokedToken = require("../model/RevokedToken");
 const User = require("../model/User");
 const logRoutes = require("../routes/logRoutes");

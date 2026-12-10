@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
-const { test } = require("node:test");
+const { afterAll, beforeAll, describe, test } = require("@jest/globals");
 const auditLogger = require("../services/auditLogger");
 const User = require("../model/User");
 const RevokedToken = require("../model/RevokedToken");
@@ -68,58 +68,85 @@ const runRoleCheck = (user, ...roles) => {
     return { res, passed };
 };
 
-test("JWT login, logout revocation, independent sessions, and authorization", async (t) => {
-    const originalSecret = process.env.JWT_SECRET;
-    const originalNodeEnv = process.env.NODE_ENV;
-    const originalFindOne = User.findOne;
-    const originalFindById = User.findById;
-    const originalExists = RevokedToken.exists;
-    const originalUpdateOne = RevokedToken.updateOne;
-    const originalAuditLog = auditLogger.log;
+describe("JWT login, logout revocation, independent sessions, and authorization", () => {
+    let originalSecret;
+    let originalNodeEnv;
+    let originalFindOne;
+    let originalFindById;
+    let originalExists;
+    let originalUpdateOne;
+    let originalAuditLog;
     const revokedHashes = new Set();
     const storedRevocations = new Map();
-    const users = [
-        {
-            _id: new mongoose.Types.ObjectId(),
-            fullName: "Admin User",
-            email: "admin@example.com",
-            role: "Admin",
-            isActive: true,
-            password: await bcrypt.hash("admin-password", 4)
-        },
-        {
-            _id: new mongoose.Types.ObjectId(),
-            fullName: "Employee User",
-            email: "employee@example.com",
-            role: "Employee",
-            isActive: true,
-            password: await bcrypt.hash("employee-password", 4)
+    let users;
+    let adminToken;
+    let adminSecondToken;
+    let employeeToken;
+
+    beforeAll(async () => {
+        originalSecret = process.env.JWT_SECRET;
+        originalNodeEnv = process.env.NODE_ENV;
+        originalFindOne = User.findOne;
+        originalFindById = User.findById;
+        originalExists = RevokedToken.exists;
+        originalUpdateOne = RevokedToken.updateOne;
+        originalAuditLog = auditLogger.log;
+        users = [
+            {
+                _id: new mongoose.Types.ObjectId(),
+                fullName: "Admin User",
+                email: "admin@example.com",
+                role: "Admin",
+                isActive: true,
+                password: await bcrypt.hash("admin-password", 4)
+            },
+            {
+                _id: new mongoose.Types.ObjectId(),
+                fullName: "Employee User",
+                email: "employee@example.com",
+                role: "Employee",
+                isActive: true,
+                password: await bcrypt.hash("employee-password", 4)
+            }
+        ];
+
+        process.env.JWT_SECRET = TEST_SECRET;
+        process.env.NODE_ENV = "production";
+        auditLogger.log = () => {};
+        User.findOne = (filter) => ({
+            select: async () => users.find((user) => user.email === filter.email) || null
+        });
+        User.findById = (id) => ({
+            select: async () =>
+                users.find((user) => String(user._id) === String(id)) || null
+        });
+        RevokedToken.exists = async ({ tokenHash }) => revokedHashes.has(tokenHash);
+        RevokedToken.updateOne = async (filter, update) => {
+            revokedHashes.add(filter.tokenHash);
+            storedRevocations.set(filter.tokenHash, update.$setOnInsert);
+            return { acknowledged: true, upsertedCount: 1 };
+        };
+    });
+
+    afterAll(() => {
+        if (originalSecret === undefined) {
+            delete process.env.JWT_SECRET;
+        } else {
+            process.env.JWT_SECRET = originalSecret;
         }
-    ];
-
-    process.env.JWT_SECRET = TEST_SECRET;
-    process.env.NODE_ENV = "production";
-    auditLogger.log = () => {};
-    User.findOne = (filter) => ({
-        select: async () => users.find((user) => user.email === filter.email) || null
+        if (originalNodeEnv === undefined) {
+            delete process.env.NODE_ENV;
+        } else {
+            process.env.NODE_ENV = originalNodeEnv;
+        }
+        User.findOne = originalFindOne;
+        User.findById = originalFindById;
+        RevokedToken.exists = originalExists;
+        RevokedToken.updateOne = originalUpdateOne;
+        auditLogger.log = originalAuditLog;
     });
-    User.findById = (id) => ({
-        select: async () =>
-            users.find((user) => String(user._id) === String(id)) || null
-    });
-    RevokedToken.exists = async ({ tokenHash }) => revokedHashes.has(tokenHash);
-    RevokedToken.updateOne = async (filter, update) => {
-        revokedHashes.add(filter.tokenHash);
-        storedRevocations.set(filter.tokenHash, update.$setOnInsert);
-        return { acknowledged: true, upsertedCount: 1 };
-    };
 
-    try {
-        let adminToken;
-        let adminSecondToken;
-        let employeeToken;
-
-        await t.test("login issues independent signed access tokens", async () => {
+    test("login issues independent signed access tokens", async () => {
             const adminResponse = createResponse();
             await loginUser(
                 {
@@ -178,9 +205,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             );
             assert.equal(jwt.verify(employeeToken, TEST_SECRET).role, "Employee");
             assert.ok(jwt.verify(adminToken, TEST_SECRET).jti);
-        });
+    });
 
-        await t.test("active sessions pass authentication and enforce roles", async () => {
+    test("active sessions pass authentication and enforce roles", async () => {
             const adminResult = await runAuth(adminToken);
             const employeeResult = await runAuth(employeeToken);
 
@@ -193,9 +220,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             const forbidden = runRoleCheck(employeeResult.req.user, "Admin");
             assert.equal(forbidden.passed, false);
             assert.equal(forbidden.res.statusCode, 403);
-        });
+    });
 
-        await t.test("logout revokes only the supplied session and is repeatable", async () => {
+    test("logout revokes only the supplied session and is repeatable", async () => {
             const authenticatedAdmin = await runAuth(adminToken);
             const firstLogout = createResponse();
             await logoutUser(authenticatedAdmin.req, firstLogout, (error) => {
@@ -240,9 +267,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             });
             assert.equal(employeeLogout.statusCode, 200);
             assert.equal((await runAuth(adminSecondToken)).passed, true);
-        });
+    });
 
-        await t.test("expired and malformed JWTs are rejected", async () => {
+    test("expired and malformed JWTs are rejected", async () => {
             const expiredToken = jwt.sign(
                 { id: String(users[0]._id) },
                 TEST_SECRET,
@@ -255,9 +282,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             assert.match(expired.res.body.message, /expired/i);
             assert.equal(malformed.res.statusCode, 401);
             assert.match(malformed.res.body.message, /invalid/i);
-        });
+    });
 
-        await t.test("revocation database failures fail closed", async () => {
+    test("revocation database failures fail closed", async () => {
             const databaseError = new Error("database unavailable");
             RevokedToken.exists = async () => {
                 throw databaseError;
@@ -267,9 +294,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             assert.equal(result.passed, false);
             assert.equal(result.req.user, undefined);
             assert.equal(result.nextError, databaseError);
-        });
+    });
 
-        await t.test("logout does not report success when persistence fails", async () => {
+    test("logout does not report success when persistence fails", async () => {
             const databaseError = new Error("revocation write failed");
             RevokedToken.updateOne = async () => {
                 throw databaseError;
@@ -293,9 +320,9 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             assert.equal(response.statusCode, null);
             assert.equal(response.clearedCookies.length, 0);
             assert.equal(nextError, databaseError);
-        });
+    });
 
-        await t.test("revocation model defines unique and TTL indexes", () => {
+    test("revocation model defines unique and TTL indexes", () => {
             const indexes = RevokedToken.schema.indexes();
             assert.ok(indexes.some(([keys, options]) =>
                 keys.tokenHash === 1 && options.unique === true
@@ -303,22 +330,5 @@ test("JWT login, logout revocation, independent sessions, and authorization", as
             assert.ok(indexes.some(([keys, options]) =>
                 keys.expiresAt === 1 && options.expireAfterSeconds === 0
             ));
-        });
-    } finally {
-        if (originalSecret === undefined) {
-            delete process.env.JWT_SECRET;
-        } else {
-            process.env.JWT_SECRET = originalSecret;
-        }
-        if (originalNodeEnv === undefined) {
-            delete process.env.NODE_ENV;
-        } else {
-            process.env.NODE_ENV = originalNodeEnv;
-        }
-        User.findOne = originalFindOne;
-        User.findById = originalFindById;
-        RevokedToken.exists = originalExists;
-        RevokedToken.updateOne = originalUpdateOne;
-        auditLogger.log = originalAuditLog;
-    }
+    });
 });

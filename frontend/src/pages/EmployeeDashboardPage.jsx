@@ -43,9 +43,11 @@ function EmployeeDashboardPage() {
     }
 
     loadDashboard();
+    window.addEventListener("pulseworks:task-assigned", loadDashboard);
 
     return () => {
       ignore = true;
+      window.removeEventListener("pulseworks:task-assigned", loadDashboard);
     };
   }, []);
 

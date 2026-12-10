@@ -5,6 +5,10 @@
       "destination": "https://mern-stack-h563.onrender.com/api/:path*"
     },
     {
+      "source": "/socket.io/:path*",
+      "destination": "https://mern-stack-h563.onrender.com/socket.io/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }

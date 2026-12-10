@@ -110,6 +110,19 @@ function TasksPage() {
     };
   }, [search, statusFilter, priorityFilter, projectFilter, page]);
 
+  useEffect(() => {
+    const refreshAssignedTasks = () => {
+      void loadTasks();
+    };
+
+    window.addEventListener("pulseworks:task-assigned", refreshAssignedTasks);
+    return () =>
+      window.removeEventListener(
+        "pulseworks:task-assigned",
+        refreshAssignedTasks
+      );
+  }, [loadTasks]);
+
   const handleDelete = async (id) => {
     setErrorMessage("");
     setStatusMessage("");
