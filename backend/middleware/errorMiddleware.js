@@ -13,7 +13,10 @@ const errorHandler = (err, req, res, next) => {
     if (err instanceof multer.MulterError) {
         if (err.code === "LIMIT_FILE_SIZE") {
             return res.status(400).json({
-                message: "File size exceeds the 2 MB limit."
+                message:
+                    err.field === "document"
+                        ? "PDF file size exceeds the 10 MB limit."
+                        : "File size exceeds the 2 MB limit."
             });
         }
         return res.status(400).json({
