@@ -1,5 +1,16 @@
 # Deployment
 
+## Continuous integration
+
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs for pushes to
+`main` or `master` and pull requests targeting those branches. It runs backend
+Jest tests and checks the frontend with ESLint and a production build. To enable
+the Snyk dependency scans, add a `SNYK_TOKEN` repository secret in GitHub; the
+scan is skipped when that secret is not configured.
+
+These checks do not deploy the application. Render and Vercel deployment
+configuration is described below.
+
 ## Backend on Render
 
 This repository includes a Render Blueprint in `render.yaml`. Create a Blueprint
